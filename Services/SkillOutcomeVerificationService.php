@@ -26,7 +26,9 @@ final class SkillOutcomeVerificationService
             return new OutcomeVerification(Outcome::INCOMPLETE, 'verification_missing');
         }
         // Changing deployed validation code does not retroactively change a running contract.
-        if ($pin['verifier'] !== $this->descriptor((string) $run->skill_key)) {
+        // 语义比较而非 ===：pin 落在 plan（JSON 列）里，MySQL 会规范化对象键序，
+        // 严格比较会把「内容未变」误判成 version_conflict（2026-10-26 nightly 实证）。
+        if ($pin['verifier'] != $this->descriptor((string) $run->skill_key)) {
             return new OutcomeVerification(Outcome::UNCERTAIN, 'version_conflict');
         }
         $verifier = app($pin['verifier']['class']);

@@ -37,8 +37,6 @@ class RunCandidateEvaluationJob implements CarriesTaskAuthEnvelope, ShouldQueue
 
     public function handle(CandidateEvaluator $evaluator): string
     {
-        TenantContext::setTenantId((string) $this->tenantId);
-
-        return $evaluator->handle($this->candidateId, $this->datasetId, $this->datasetVersion);
+        return TenantContext::runInTenant($this->tenantId, fn () => $evaluator->handle($this->candidateId, $this->datasetId, $this->datasetVersion));
     }
 }

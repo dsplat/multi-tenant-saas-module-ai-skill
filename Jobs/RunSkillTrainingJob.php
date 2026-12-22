@@ -38,24 +38,24 @@ class RunSkillTrainingJob implements CarriesTaskAuthEnvelope, ShouldQueue
 
     public function handle(SkillTrainer $trainer): string
     {
-        TenantContext::setTenantId((string) $this->tenantId);
-
-        return $trainer->handle($this->trainingRunId);
+        return TenantContext::runInTenant($this->tenantId, fn () => $trainer->handle($this->trainingRunId));
     }
 
     public function failed(\Throwable $exception): void
     {
-        TenantContext::setTenantId((string) $this->tenantId);
+        TenantContext::runInTenant($this->tenantId, function () use ($exception): void {
 
-        // 只收敛仍在本 worker 手里的 running 行，不覆盖用户取消或已提交的终态
-        DB::table('ai_skill_training_runs')
-            ->where('training_run_id', $this->trainingRunId)
-            ->where('status', SkillTrainingRun::STATUS_RUNNING)
-            ->update([
-                'status' => SkillTrainingRun::STATUS_FAILED,
-                'error' => mb_substr($exception->getMessage(), 0, 500),
-                'finished_at' => now(),
-                'updated_at' => now(),
-            ]);
+            // 只收敛仍在本 worker 手里的 running 行，不覆盖用户取消或已提交的终态
+            DB::table('ai_skill_training_runs')
+                ->where('tenant_id', $this->tenantId)
+                ->where('training_run_id', $this->trainingRunId)
+                ->where('status', SkillTrainingRun::STATUS_RUNNING)
+                ->update([
+                    'status' => SkillTrainingRun::STATUS_FAILED,
+                    'error' => mb_substr($exception->getMessage(), 0, 500),
+                    'finished_at' => now(),
+                    'updated_at' => now(),
+                ]);
+        });
     }
 }
